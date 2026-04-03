@@ -1,8 +1,8 @@
-# TRPG Dice Maker
+# TRPGDICE
 
-TRPG 세션에서 사용할 주사위 조합을 만들고, 저장하고, 다시 꺼내 쓸 수 있는 웹앱의 기본 골격입니다.
+Making a TRPG dice rolling site with a Next.js, TypeScript, Prisma, and SQLite base.
 
-## 시작하기
+## Getting started
 
 ```bash
 npm install
@@ -12,16 +12,16 @@ npm run prisma:generate
 npm run dev
 ```
 
-## 기본 구조
+## Project structure
 
-- `src/app`: Next.js App Router 페이지
-- `src/app/api/users/route.ts`: Prisma 연결 확인용 기본 API
-- `src/lib/db.ts`: Prisma Client 싱글톤
-- `prisma/schema.prisma`: SQLite 기반 기본 데이터 모델
+- `src/app`: Next.js App Router pages
+- `src/app/api/users/route.ts`: starter API route for Prisma connectivity
+- `src/lib/db.ts`: Prisma Client singleton
+- `prisma/schema.prisma`: base SQLite schema
 
-## 다음 추천 작업
+## Suggested next steps
 
-1. 실제 주사위 표현식 파서 정의
-2. 저장 가능한 주사위 프리셋 CRUD 연결
-3. 세션 로그 또는 최근 굴림 기록 UI 추가
-4. 인증 필요 여부 결정 후 사용자 흐름 확정
+1. Build the dice notation parser
+2. Add preset CRUD for saved dice expressions
+3. Add recent rolls or session history UI
+4. Decide whether user accounts are required
