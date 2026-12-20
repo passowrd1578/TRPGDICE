@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { faceLabel, hullGeometry, simulateDice, visualDice, type SimulatedDie } from "@/lib/dicePhysics";
 import type { RollResult } from "@/lib/dice";
+import { startCanvasTray } from "@/lib/canvasDice";
+
+let useSoftwareRenderer = false;
 
 export type TrayRoll = { id: string; result: RollResult };
 const colors: Record<number, number> = {4:0x6f4bb3,6:0xb4443d,8:0x268e88,10:0x265fa4,12:0x4e9250,20:0xb37926};
@@ -87,6 +90,7 @@ export default function DiceTray({roll,onComplete}:{roll:TrayRoll|null;onComplet
     setInfo(messages.join(" · "));
     let stop=false, raf=0, timer=0, renderer:THREE.WebGLRenderer|undefined, scene:THREE.Scene|undefined, resizeObserver:ResizeObserver|undefined;
     let finished=false;
+    let software:ReturnType<typeof startCanvasTray>|undefined;
     const finish=(fallback=false)=>{
       if(stop||finished)return;
       finished=true;setPhase(fallback?"fallback":"done");complete.current();
@@ -95,6 +99,15 @@ export default function DiceTray({roll,onComplete}:{roll:TrayRoll|null;onComplet
     timer=window.setTimeout(()=>{
       if(stop)return;
       if(!batch.dice.length){finish(true);return;}
+      let sim:ReturnType<typeof simulateDice>;
+      try { sim=simulateDice(batch.dice); } catch(err) { console.warn("Dice simulation failed",err); finish(true); return; }
+      function softwareFallback(){
+        try {
+          software=startCanvasTray(container,sim,()=>finish());
+          skipRef.current=software.skip;
+        } catch(err) { console.warn("Canvas renderer unavailable",err); finish(true); }
+      }
+      if(useSoftwareRenderer){softwareFallback();return;}
       try {
         renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
         renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.65));
@@ -104,7 +117,6 @@ export default function DiceTray({roll,onComplete}:{roll:TrayRoll|null;onComplet
         renderer.toneMappingExposure=1.30;
         renderer.domElement.setAttribute("aria-label","물리적으로 굴러가는 3D 주사위");
         container.appendChild(renderer.domElement);
-        const sim=simulateDice(batch.dice);
         scene=new THREE.Scene();
         scene.background=new THREE.Color(0x131c19);
         const camera=new THREE.OrthographicCamera(-5,5,4,-4,.1,100);
@@ -157,13 +169,14 @@ export default function DiceTray({roll,onComplete}:{roll:TrayRoll|null;onComplet
         if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)skipRef.current();
         else raf=requestAnimationFrame(loop);
       }catch(err){
-        console.warn("3D dice preview unavailable",err);
-        renderer?.domElement.remove();finish(true);
+        console.warn("WebGL unavailable; switching to Canvas projection",err);
+        cancelAnimationFrame(raf);resizeObserver?.disconnect();renderer?.dispose();renderer?.domElement.remove();
+        useSoftwareRenderer=true;softwareFallback();
       }
     },30);
     skipRef.current=()=>{window.clearTimeout(timer);finish(true);};
     return ()=>{
-      stop=true;window.clearTimeout(timer);cancelAnimationFrame(raf);resizeObserver?.disconnect();skipRef.current=()=>{};
+      stop=true;window.clearTimeout(timer);cancelAnimationFrame(raf);resizeObserver?.disconnect();software?.dispose();skipRef.current=()=>{};
       if(scene){
         const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>();
         scene.traverse(o=>{
