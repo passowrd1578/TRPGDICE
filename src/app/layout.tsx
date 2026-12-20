@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "TRPG Dice Maker",
-  description: "TRPG 세션용 주사위 조합과 표현식을 설계하는 웹앱 기본 골격",
+  description: "TRPG 세션용 주사위 판정식 제작 및 저장",
 };
 
 const navItems = [
@@ -48,9 +48,9 @@ export default function RootLayout({
         <footer className="site-footer">
           <div className="shell">
             <div className="panel soft">
-              <strong>Starter scaffold ready.</strong>
+              <strong>브라우저 로컬 저장</strong>
               <p className="muted">
-                다음 단계로는 실제 주사위 파서, 저장 API, 세션별 기록 화면을 붙이면 됩니다.
+                프리셋과 최근 굴림 기록은 현재 브라우저에만 저장됩니다.
               </p>
             </div>
           </div>
