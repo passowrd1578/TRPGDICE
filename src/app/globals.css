@@ -412,3 +412,21 @@ textarea {
   .panel { padding:16px; border-radius:18px; }
   .site-nav { gap:3px; }
 }
+
+.tray-panel { display:grid; gap:12px; min-width:0; }
+.tray-viewport { height:clamp(245px,32vw,410px); width:100%; position:relative; overflow:hidden; background:radial-gradient(ellipse at center,#2b473b,#15241e); border:1px solid var(--border); border-radius:18px; }
+.tray-viewport canvas { display:block; width:100%; height:100%; }
+.tray-placeholder { position:absolute; inset:0; display:grid; place-items:center; padding:24px; text-align:center; color:var(--text-soft); }
+.tray-state { color:var(--text-soft); font-size:.82rem; }
+.tray-skip { justify-self:end; font-size:.85rem; }
+@media (max-width:600px) { .tray-viewport {height:300px;} }
+/* Keep the result/tray accessible on narrow screens without scrolling through preset editor first. */
+@media (max-width:960px) {
+  .workbench-grid { display:flex; flex-direction:column; }
+  .workbench-grid > * { width:100%; }
+}
+.workbench-grid { grid-template-columns: minmax(290px,.86fr) minmax(0,1.14fr); grid-template-areas:"roll visual" "preset visual" "preset history"; }
+.roll-editor {grid-area:roll;} .preset-editor {grid-area:preset;} .visual-results {grid-area:visual;} .history-editor {grid-area:history;}
+@media(max-width:960px) {
+  .workbench-grid { display:grid; grid-template-columns:minmax(0,1fr); grid-template-areas:"roll" "visual" "preset" "history"; }
+}

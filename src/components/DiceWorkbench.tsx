@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import DiceTray, { type TrayRoll } from "./DiceTray";
 import { parseDice, rollDice, type RollResult } from "@/lib/dice";
 import { HISTORY_KEY, PRESETS_KEY, readItems, writeItems, type HistoryItem, type Preset } from "@/lib/storage";
 
@@ -25,6 +26,9 @@ export default function DiceWorkbench() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
+  const [trayRoll, setTrayRoll] = useState<TrayRoll | null>(null);
+  const [rolling, setRolling] = useState(false);
+  const pending = useRef<HistoryItem | null>(null);
 
   function loadPreset(p: Preset) {
     setPresetId(p.id); setName(p.name); setExpression(p.expression); setNote(p.note);
@@ -53,16 +57,24 @@ export default function DiceWorkbench() {
     });
     return Object.fromEntries(entries);
   }
+  const finishRoll = useCallback(() => {
+    const item = pending.current;
+    if (!item) return;
+    pending.current = null;
+    setResult(item.result); setLastExpression(item.expression); setRolling(false);
+    const next = [item, ...readItems<HistoryItem>(HISTORY_KEY)].slice(0, 50);
+    setHistory(next);
+    try { writeItems(HISTORY_KEY, next); } catch { setStatus("결과는 계산되었지만 기록을 저장하지 못했습니다."); }
+  }, []);
   function run() {
+    if (pending.current) return;
     setError(""); setStatus("");
     try {
       const input = numericValues();
       const rolled = rollDice(expression, input);
-      setResult(rolled); setLastExpression(expression);
       const item = { id: crypto.randomUUID(), expression, values: input, result: rolled, time: new Date().toISOString() };
-      const next = [item, ...readItems<HistoryItem>(HISTORY_KEY)].slice(0, 50);
-      setHistory(next);
-      try { writeItems(HISTORY_KEY, next); } catch { setStatus("결과는 계산되었지만 기록을 저장하지 못했습니다."); }
+      pending.current = item;
+      setResult(null); setRolling(true); setTrayRoll({id:item.id,result:rolled});
     } catch (err) { setError((err as Error).message); }
   }
   function save() {
@@ -84,7 +96,7 @@ export default function DiceWorkbench() {
     <>
       <div className="section-heading workbench-heading"><h1>Dice Maker</h1><p>주사위를 조합하고, 판정 결과를 확인하세요.</p></div>
       <div className="grid-2 workbench-grid">
-        <section className="panel workbench">
+        <section className="panel workbench roll-editor">
           <h2>판정식</h2>
           <div className="stack-list">
             {examples.map(e => <button className="tag" type="button" key={e.label} onClick={() => {setExpression(e.expression); setValues(e.values as Record<string, string>); setPresetId(""); setName(""); setNote(""); setError(""); setStatus(""); setResult(null);}}>{e.label}</button>)}
@@ -99,10 +111,12 @@ export default function DiceWorkbench() {
             {parsed.variables.length > 0 && <div className="variables">
               {parsed.variables.map(key => <label key={key}>{key}<input aria-label={key} className="placeholder-input" type="number" step="any" value={values[key] ?? ""} onChange={e => setValues(v => ({...v, [key]:e.target.value}))} placeholder="값" /></label>)}
             </div>}
-            <button className="cta-button primary roll-button" type="submit" disabled={!!parsed.error}>주사위 굴리기</button>
+            <button className="cta-button primary roll-button" type="submit" disabled={!!parsed.error || rolling}>{rolling ? "주사위 굴리는 중…" : "주사위 굴리기"}</button>
           </form>
           <p className="muted hint">NdM · + - * / · 괄호 · 변수 · &lt; &lt;= &gt; &gt;= = !=</p>
-          <hr />
+          {error && <p role="alert" className="error-text">{error}</p>}
+        </section>
+        <section className="panel workbench preset-editor">
           <h2>프리셋</h2>
           <label htmlFor="preset">저장된 프리셋</label>
           <select id="preset" className="placeholder-input" value={presetId} disabled={!ready} onChange={e => {
@@ -118,9 +132,10 @@ export default function DiceWorkbench() {
             {presetId && <button className="tag" onClick={() => { setPresetId(""); setStatus("새 프리셋으로 저장할 수 있습니다."); }}>복사본 만들기</button>}
           </div>
           {status && <p role="status" className="status-text">{status}</p>}
-          {error && <p role="alert" className="error-text">{error}</p>}
+          {error && <p className="error-text">{error}</p>}
         </section>
-        <div className="workbench">
+        <div className="workbench visual-results">
+          <DiceTray roll={trayRoll} onComplete={finishRoll} />
           <section className="panel result-panel" aria-live="polite">
             <h2>굴림 결과</h2>
             {result ? <>
@@ -128,16 +143,16 @@ export default function DiceWorkbench() {
               <div className="result-number">{format(result.total)}</div>
               {result.success !== undefined && <div className={`verdict ${result.success ? "pass" : "fail"}`}>{format(result.total)} {result.comparison} {format(result.target!)} · {result.success ? "성공" : "실패"}</div>}
               <div className="dice-groups">{result.groups.length ? result.groups.map((g, i) => <div className="dice-group" key={i}><div className="history-top"><strong>{g.notation}</strong><strong>합계 {g.total}</strong></div><div className="die-values">{g.rolls.map((n,j) => <span className="die" key={j}>{n}</span>)}</div></div>) : <p className="muted">주사위 없는 계산식</p>}</div>
-            </> : <p className="muted result-empty">아직 굴림 결과가 없습니다.</p>}
+            </> : <p className="muted result-empty">{rolling ? "주사위가 멈추면 결과가 표시됩니다." : "아직 굴림 결과가 없습니다."}</p>}
           </section>
-          <section className="panel workbench">
+        </div>
+          <section className="panel workbench history-editor">
             <div className="history-top"><h2>최근 기록</h2><button className="tag" onClick={clearHistory} disabled={!history.length}>지우기</button></div>
             {history.length ? <div className="history-list">{history.map(h => <div className="history-item" key={h.id}>
               <div className="history-top"><code>{h.expression}</code><strong>{format(h.result.total)}</strong></div>
               <div className="history-top muted"><span>{new Date(h.time).toLocaleTimeString("ko-KR", {hour:"2-digit",minute:"2-digit",second:"2-digit"})} {Object.entries(h.values).map(([key,value]) => `${key}=${value}`).join(" · ")}</span><span>{h.result.success === undefined ? "" : h.result.success ? "성공" : "실패"}</span></div>
             </div>)}</div> : <p className="muted">최근 50개의 굴림이 이 브라우저에 저장됩니다.</p>}
           </section>
-        </div>
       </div>
     </>
   );

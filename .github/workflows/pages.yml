@@ -20,7 +20,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node --test tests/dice.test.mjs
+      - run: node --test tests/*.test.mjs
       - uses: actions/configure-pages@v5
         id: pages
       # The SQLite API is retained for local/server development; Pages is static.
